@@ -1,0 +1,53 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Capacitor
+        run: |
+          mkdir -p cap-app
+          cd cap-app
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/speech-recognition@7
+          npx cap init PatrolY60 com.patroly60.app --web-dir ../dist
+          npx cap add android
+          cp ../patrol-y60.html src/index.html
+          npx cap copy
+
+      - name: Fix Java 17
+        run: |
+          cd cap-app/android
+          echo "android.useAndroidX=true" >> gradle.properties
+          sed -i 's/compileSdkVersion 33/compileSdkVersion 34/' app/build.gradle
+          sed -i 's/targetSdkVersion 33/targetSdkVersion 34/' app/build.gradle
+
+      - name: Build APK
+        run: |
+          cd cap-app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PatrolY60
+          path: cap-app/android/app/build/outputs/apk/debug/app-debug.apk
